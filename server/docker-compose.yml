@@ -1,0 +1,21 @@
+services:
+  server:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - media:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to server:8000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+
+volumes:
+  media:
+  caddy:
