@@ -14,6 +14,7 @@ class Settings:
     ai_project: str | None = None
     data_dir: Path = Path("data")
     max_upload_bytes: int = 4096 * 1024 * 1024
+    min_free_bytes: int = 10 * 1024**3
 
     def __post_init__(self) -> None:
         if len(self.api_token) < MIN_TOKEN_LENGTH:
@@ -32,4 +33,5 @@ class Settings:
             ai_project=env.get("AI_PROJECT") or None,
             data_dir=Path(env.get("DATA_DIR") or "data"),
             max_upload_bytes=int(env.get("MAX_UPLOAD_MB") or 4096) * 1024 * 1024,
+            min_free_bytes=int(env.get("MIN_FREE_GB") or 10) * 1024**3,
         )

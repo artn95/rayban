@@ -13,4 +13,5 @@ def settings(tmp_path):
         ai_project="folder",
         data_dir=tmp_path,
         max_upload_bytes=100_000,
+        min_free_bytes=0,
     )

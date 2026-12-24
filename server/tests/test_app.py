@@ -167,3 +167,11 @@ def test_storage_works_without_an_ai_key(settings):
     client = TestClient(app, headers={"Authorization": f"Bearer {settings.api_token}"})
     assert upload(client).status_code == 201
     assert client.post("/v1/ask", data={"question": "?"}).status_code == 503
+
+
+def test_upload_stops_when_the_disk_is_nearly_full(settings, tmp_path):
+    app = create_app(dataclasses.replace(settings, min_free_bytes=2**60))
+    client = TestClient(app, headers={"Authorization": f"Bearer {settings.api_token}"})
+    assert upload(client).status_code == 507
+    assert stored_files(tmp_path) == []
+    assert client.get("/v1/media").status_code == 200

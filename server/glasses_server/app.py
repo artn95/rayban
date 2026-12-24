@@ -1,8 +1,10 @@
 import logging
 import mimetypes
 import secrets
+import shutil
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Protocol
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
@@ -38,10 +40,14 @@ class Gatekeeper:
     strangers fill the disk.
     """
 
-    def __init__(self, app, token: str, max_body_bytes: int) -> None:
+    def __init__(
+        self, app, token: str, max_body_bytes: int, data_dir: Path, min_free_bytes: int
+    ) -> None:
         self.app = app
         self.expected = f"Bearer {token}".encode()
         self.max_body_bytes = max_body_bytes
+        self.data_dir = data_dir
+        self.min_free_bytes = min_free_bytes
 
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http" or scope["path"] == "/health":
@@ -50,11 +56,17 @@ class Gatekeeper:
         given = headers.get("authorization", "").encode()
         if not secrets.compare_digest(given, self.expected):
             response = JSONResponse({"detail": "invalid token"}, status_code=401)
-        elif int(headers.get("content-length", 0)) > self.max_body_bytes:
+        elif (size := int(headers.get("content-length", 0))) > self.max_body_bytes:
             response = JSONResponse({"detail": "the file is too large"}, status_code=413)
+        # An upload is briefly on disk twice: the parsed form and the stored copy.
+        elif scope["method"] == "POST" and self.free_bytes() - 2 * size < self.min_free_bytes:
+            response = JSONResponse({"detail": "not enough disk space"}, status_code=507)
         else:
             response = self.app
         await response(scope, receive, send)
+
+    def free_bytes(self) -> int:
+        return shutil.disk_usage(self.data_dir).free
 
 
 def media_type(file: UploadFile) -> str:
@@ -75,6 +87,8 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         Gatekeeper,
         token=settings.api_token,
         max_body_bytes=settings.max_upload_bytes + MULTIPART_OVERHEAD,
+        data_dir=settings.data_dir,
+        min_free_bytes=settings.min_free_bytes,
     )
 
     @app.get("/health")
