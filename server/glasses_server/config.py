@@ -8,9 +8,9 @@ MIN_TOKEN_LENGTH = 32
 @dataclass(frozen=True)
 class Settings:
     api_token: str
-    ai_base_url: str
-    ai_api_key: str
-    ai_model: str
+    ai_base_url: str = ""
+    ai_api_key: str = ""
+    ai_model: str = ""
     ai_project: str | None = None
     data_dir: Path = Path("data")
     max_upload_bytes: int = 4096 * 1024 * 1024
@@ -18,9 +18,8 @@ class Settings:
     def __post_init__(self) -> None:
         if len(self.api_token) < MIN_TOKEN_LENGTH:
             raise ValueError(f"API_TOKEN must be at least {MIN_TOKEN_LENGTH} characters long")
-        for name in ("ai_base_url", "ai_api_key", "ai_model"):
-            if not getattr(self, name):
-                raise ValueError(f"{name.upper()} is not set")
+        if self.ai_api_key and not (self.ai_base_url and self.ai_model):
+            raise ValueError("AI_API_KEY needs AI_BASE_URL and AI_MODEL")
 
     @classmethod
     def from_env(cls) -> "Settings":

@@ -73,7 +73,7 @@ def test_body_is_not_read_without_a_token(settings, assistant):
     assert sent[0]["status"] == 401
 
 
-@pytest.mark.parametrize("change", [{"api_token": "short"}, {"ai_model": ""}, {"ai_api_key": ""}])
+@pytest.mark.parametrize("change", [{"api_token": "short"}, {"ai_model": ""}, {"ai_base_url": ""}])
 def test_bad_settings_are_refused(settings, change):
     with pytest.raises(ValueError):
         dataclasses.replace(settings, **change)
@@ -160,3 +160,10 @@ def test_question_photo_size(settings, assistant):
     client = TestClient(create_app(roomy, assistant), headers=headers)
     big = {"image": ("a.jpg", b"x" * (5 * 1024 * 1024 + 1), "image/jpeg")}
     assert client.post("/v1/ask", data={"question": "?"}, files=big).status_code == 413
+
+
+def test_storage_works_without_an_ai_key(settings):
+    app = create_app(dataclasses.replace(settings, ai_api_key=""))
+    client = TestClient(app, headers={"Authorization": f"Bearer {settings.api_token}"})
+    assert upload(client).status_code == 201
+    assert client.post("/v1/ask", data={"question": "?"}).status_code == 503

@@ -67,7 +67,8 @@ def media_type(file: UploadFile) -> str:
 def create_app(settings: Settings | None = None, assistant: Assistant | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     storage = Storage(settings.data_dir, settings.max_upload_bytes)
-    assistant = assistant or ChatAssistant(settings)
+    if assistant is None and settings.ai_api_key:
+        assistant = ChatAssistant(settings)
 
     app = FastAPI(title="Glasses server", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
@@ -116,6 +117,8 @@ def create_app(settings: Settings | None = None, assistant: Assistant | None = N
         conversation_id: Annotated[str | None, Form(max_length=100)] = None,
         image: Annotated[UploadFile | None, File()] = None,
     ) -> dict:
+        if assistant is None:
+            raise HTTPException(503, "AI_API_KEY is not set, only storage works")
         picture = None
         if image:
             content_type = media_type(image)
